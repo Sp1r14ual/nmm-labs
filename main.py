@@ -3,8 +3,22 @@ from scipy.linalg import solve
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
 
-# Исправленная реализация для варианта 5: Решение задачи фильтрации в трехмерной области 
-# с использованием параметра регуляризации α
+ALPHA: float = 0.01
+N_POINTS: int = 100
+GRID_DIMENSION: int = 3
+X_LOWER: float = 0
+X_UPPER: float = 2 * np.pi
+Y_LOWER: float = 0
+Y_UPPER: float = 2 * np.pi
+Z_LOWER: float = 0
+Z_UPPER: float = 2
+NOISE_LEVEL: float = 0.1
+OUTLIERS_PERCENT: float = 0.05
+THRESHOLD_MULTIPLIER: float = 1.0
+MAX_ITERATIONS: int = 10
+
+f_exact_function = lambda x, y, z: np.sin(x) * np.cos(y) * np.exp(-z/2)
+
 
 class ThreeDimensionalSplineSmoothing:
     def __init__(self, alpha=0.01):
@@ -27,20 +41,20 @@ class ThreeDimensionalSplineSmoothing:
         np.random.seed(42)  # для воспроизводимости
         
         # Создание равномерной сетки в кубе [0,2π] x [0,2π] x [0,2]
-        x = np.random.uniform(0, 2*np.pi, n_points)
-        y = np.random.uniform(0, 2*np.pi, n_points)
-        z = np.random.uniform(0, 2, n_points)
+        x = np.random.uniform(X_LOWER, X_UPPER, n_points)
+        y = np.random.uniform(Y_LOWER, Y_UPPER, n_points)
+        z = np.random.uniform(Z_LOWER, Z_UPPER, n_points)
         
         # Аналитическая функция
-        f_exact = np.sin(x) * np.cos(y) * np.exp(-z/2)
+        f_exact = f_exact_function(x, y, z)
         
         # Добавление шума
-        noise_level = 0.1
+        noise_level = NOISE_LEVEL
         noise = np.random.normal(0, noise_level, n_points)
         f_noisy = f_exact + noise
         
-        # Добавление выбросов (5% точек)
-        n_outliers = int(0.05 * n_points)
+        # Добавление выбросов
+        n_outliers = int(OUTLIERS_PERCENT * n_points)
         outlier_indices = np.random.choice(n_points, n_outliers, replace=False)
         f_noisy[outlier_indices] += np.random.uniform(-1, 1, n_outliers)
         
@@ -264,27 +278,24 @@ class ThreeDimensionalSplineSmoothing:
         print(f"Количество активных точек: {len(active_weights)}/{len(self.weights)}")
         print(f"Диапазон весов: {np.min(active_weights):.6f} - {np.max(self.weights):.6f}")
     
-    def run_variant_5(self):
+    def run(self):
         """
-        Основная функция выполнения варианта 5
+        Основная функция выполнения
         """
-        print("=" * 60)
-        print("ВАРИАНТ 5: Фильтрация в трёхмерной области с параметром α")
-        print("=" * 60)
         print(f"Параметр регуляризации α = {self.alpha}")
         
         # Шаг 1: Генерация тестовых данных
         print("\n1. Генерация зашумленных данных...")
-        data_points, data_values, exact_values = self.generate_test_data(150)
+        data_points, data_values, exact_values = self.generate_test_data(N_POINTS)
         print(f"   Сгенерировано {len(data_points)} точек данных")
         print(f"   Функция: f(x,y,z) = sin(x)*cos(y)*exp(-z/2)")
-        print(f"   Уровень шума: 10% + выбросы")
+        print(f"   Уровень шума: {NOISE_LEVEL * 100}% + выбросы")
         
         # Шаг 2: Построение сетки
         print("\n2. Построение конечноэлементной сетки...")
-        nodes = self.build_finite_element_grid(4, 4, 4)
-        print(f"   Построена сетка 5×5×5 с {len(nodes)} узлами")
-        print(f"   Область: [0,2π] × [0,2π] × [0,2]")
+        nodes = self.build_finite_element_grid(10, 10, 10)
+        print(f"   Построена сетка {GRID_DIMENSION}×{GRID_DIMENSION}×{GRID_DIMENSION} с {len(nodes)} узлами")
+        print(f"   Область: [{X_LOWER},{X_UPPER}] × [{Y_LOWER},{Y_UPPER}] × [{Z_LOWER},{Z_UPPER}]")
         
         # Шаг 3: Начальная оценка
         print("\n3. Построение начального сплайна...")
@@ -302,8 +313,8 @@ class ThreeDimensionalSplineSmoothing:
         
         # Шаг 4: Фильтрация выбросов
         print("\n4. Итерационная фильтрация выбросов...")
-        print("   Порог фильтрации: 2.5 × среднее отклонение")
-        success = self.filter_outliers(threshold_multiplier=2.5)
+        print(f"   Порог фильтрации: {THRESHOLD_MULTIPLIER} × среднее отклонение")
+        success = self.filter_outliers(threshold_multiplier=THRESHOLD_MULTIPLIER, max_iterations=MAX_ITERATIONS)
         
         if not success:
             print("   ОШИБКА: Не удалось построить сплайн")
@@ -315,30 +326,26 @@ class ThreeDimensionalSplineSmoothing:
         print("\n5. Финальная оценка качества аппроксимации...")
         self.evaluate_quality()
 
-        print("\n5a. Визуализация результатов...")
-        self.plot_results(z_plane=1.0, section_tolerance=0.15, levels=20)
+        # print("\n5a. Визуализация результатов...")
+        # self.plot_results(z_plane=1.0, section_tolerance=0.15, levels=20)
         
         # Шаг 6: Тестирование на новых точках
         print("\n6. Тестирование на независимых точках...")
         self.test_on_new_points()
-        
-        print("\n" + "=" * 60)
-        print("ВЫПОЛНЕНИЕ ВАРИАНТА 5 ЗАВЕРШЕНО УСПЕШНО")
-        print("=" * 60)
     
-    def test_on_new_points(self, n_test=50):
+    def test_on_new_points(self, n_test=N_POINTS):
         """
         Тестирование качества сплайна на новых точках
         """
         np.random.seed(123)  # другое семя для тестовых данных
         
         # Генерация новых тестовых точек
-        x_test = np.random.uniform(0, 2*np.pi, n_test)
-        y_test = np.random.uniform(0, 2*np.pi, n_test)
-        z_test = np.random.uniform(0, 2, n_test)
+        x_test = np.random.uniform(X_LOWER, X_UPPER, n_test)
+        y_test = np.random.uniform(Y_LOWER, Y_UPPER, n_test)
+        z_test = np.random.uniform(Z_LOWER, Z_UPPER, n_test)
         
         test_points = np.column_stack((x_test, y_test, z_test))
-        exact_test = np.sin(x_test) * np.cos(y_test) * np.exp(-z_test/2)
+        exact_test = f_exact_function(x_test, y_test, z_test)
         
         # Вычисление значений сплайна
         spline_test = []
@@ -452,8 +459,8 @@ def compare_alpha_values():
         
         # Генерация одинаковых данных для сравнения
         np.random.seed(42)
-        data_points, data_values, exact_values = spline_solver.generate_test_data(100)
-        spline_solver.build_finite_element_grid(3, 3, 3)
+        data_points, data_values, exact_values = spline_solver.generate_test_data(N_POINTS)
+        spline_solver.build_finite_element_grid(GRID_DIMENSION, GRID_DIMENSION, GRID_DIMENSION)
         
         # Построение без фильтрации для сравнения
         if spline_solver.solve_system():
@@ -471,16 +478,16 @@ def compare_alpha_values():
         else:
             print("Не удалось построить сплайн")
     
-    print(f"\nРекомендуемое значение α для данной задачи: 0.01")
+    print(f"\nРекомендуемое значение α для данной задачи: {min(alpha_values)}")
     return results
 
 # Запуск программы для варианта 5
 if __name__ == "__main__":
     # Создание объекта с оптимальным параметром регуляризации α
-    spline_solver = ThreeDimensionalSplineSmoothing(alpha=0.01)
+    spline_solver = ThreeDimensionalSplineSmoothing(alpha=ALPHA)
     
     # Выполнение варианта 5
-    spline_solver.run_variant_5()
+    spline_solver.run()
     
     # Дополнительное сравнение параметров
     compare_alpha_values()
